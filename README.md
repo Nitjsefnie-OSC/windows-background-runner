@@ -13,6 +13,14 @@ Use Windows with .NET Framework 4.x and PowerShell 7. The build uses the C# comp
 
 The build writes the launcher to `bin\windows-background-runner.exe`. The test runs a synthetic console program and checks for a visible console window associated with the child. It also checks the working directory, arguments, and exit code.
 
+To check the launcher through Task Scheduler itself, sign in to the Windows desktop and run:
+
+```powershell
+.\tests\Test-TaskScheduler.ps1
+```
+
+This runs a sample in a temporary task with the launcher, then in a second one without it, which must show a console window to prove that the check can see one. It reports the Windows version and session and, for each task, whether a console window appeared, where the sample wrote its marker file, and the last run result. Do not open a terminal while it runs. It removes its tasks and files when it ends.
+
 ## Use with Task Scheduler
 
 Set the action's **Program/script** to the full path to `windows-background-runner.exe`. In **Add arguments**, put the full path to the child executable first, followed by its arguments. Quote each path that contains spaces. For example:
