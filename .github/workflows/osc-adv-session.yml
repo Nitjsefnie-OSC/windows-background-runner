@@ -1,0 +1,50 @@
+name: osc-adv-session
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  session:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Session and scheduled task facts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          "OS: $((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version)"
+          "PS: $($PSVersionTable.PSVersion) at $((Get-Process -Id $PID).Path)"
+          "whoami: $(whoami); SESSIONNAME=$env:SESSIONNAME; session id $((Get-Process -Id $PID).SessionId); UserInteractive $([Environment]::UserInteractive)"
+          "active console user: $((Get-CimInstance Win32_ComputerSystem).UserName)"
+          query user 2>&1 | Out-String
+          query session 2>&1 | Out-String
+          Get-Process explorer, dwm, winlogon, conhost, WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Select-Object Name, Id, SessionId | Format-Table | Out-String
+          "csc: $(Test-Path $env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe)"
+          "console delegation:"; Get-ItemProperty 'HKCU:\Console\%%Startup' -ErrorAction SilentlyContinue | Format-List | Out-String
+          $dir = Join-Path $env:RUNNER_TEMP 'session facts'
+          New-Item -ItemType Directory $dir | Out-Null
+          Set-Content "$dir\sample.ps1" @'
+          Add-Type -Namespace N -Name W -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow(); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr w); [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr w, uint f); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr w, System.Text.StringBuilder s, int n);'
+          foreach ($i in 1..4) {
+            $w = [N.W]::GetConsoleWindow(); $o = [N.W]::GetAncestor($w, 3)
+            $c = [Text.StringBuilder]::new(200); [void][N.W]::GetClassName($w, $c, 200); $d = [Text.StringBuilder]::new(200); [void][N.W]::GetClassName($o, $d, 200)
+            Add-Content facts.txt "t$i cwd=$PWD session=$((Get-Process -Id $PID).SessionId) interactive=$([Environment]::UserInteractive) hwnd=$w class=$c visible=$([N.W]::IsWindowVisible($w)) rootowner=$o class=$d visible=$([N.W]::IsWindowVisible($o))"
+            Start-Sleep 1
+          }
+          exit 37
+          '@
+          $pwsh = (Get-Process -Id $PID).Path
+          foreach ($type in 'Interactive', 'S4U') {
+            $name = "osc-facts-$type"
+            Remove-Item "$dir\facts.txt" -ErrorAction SilentlyContinue
+            $action = New-ScheduledTaskAction -Execute $pwsh -Argument "-NoProfile -File `"$dir\sample.ps1`"" -WorkingDirectory $dir
+            $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType $type
+            try {
+              Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -ErrorAction Stop | Out-Null
+              Start-ScheduledTask -TaskName $name -ErrorAction Stop
+            } catch { "$type failed: $_" }
+            foreach ($i in 1..30) { Start-Sleep 1; $info = Get-ScheduledTaskInfo -TaskName $name; "$type $i state=$((Get-ScheduledTask -TaskName $name).State) result=$($info.LastTaskResult) run=$($info.LastRunTime)"; if ($info.LastTaskResult -notin 267009, 267011, 267045) { break } }
+            Get-Content "$dir\facts.txt" -ErrorAction SilentlyContinue
+            Unregister-ScheduledTask -TaskName $name -Confirm:$false
+          }
+          exit 0
