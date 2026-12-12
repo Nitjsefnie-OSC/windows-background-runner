@@ -19,7 +19,7 @@ To check the launcher through Task Scheduler itself, sign in to the Windows desk
 .\tests\Test-TaskScheduler.ps1
 ```
 
-This runs a sample in a temporary task with the launcher, then in a second one without it, which must show a console window to prove that the check can see one. It reports the Windows version and session and, for each task, whether a console window appeared, where the sample wrote its marker file, and the last run result. Do not open a terminal while it runs. It removes its tasks and files when it ends.
+This runs a sample in a temporary task with the launcher, then in a second one without it, which must show a console window to prove that the check can see one. The check passes when the launcher's task shows no console window, writes its marker file in the **Start in** directory, and returns the sample's exit code. It reports these results for both tasks, with the Windows version and session. Do not open a terminal while it runs. It removes its tasks and files when it ends.
 
 ## Use with Task Scheduler
 

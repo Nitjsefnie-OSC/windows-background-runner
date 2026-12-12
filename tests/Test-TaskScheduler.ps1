@@ -148,14 +148,14 @@ try {
     Write-Report $control
 
     foreach ($run in $launcher, $control) {
-        Assert-True "task $($run.Label) finished" (!$run.Timeout) "it $($run.Timeout)"
-        Assert-True "task $($run.Label) last run result" ($run.LastResult -eq 37) "expected 37 but got $($run.LastResult)"
+        $failure = $run.Timeout ? "the task $($run.Timeout)" : "expected 37 but got $($run.LastResult)"
+        Assert-True "task $($run.Label) last run result" ($run.LastResult -eq 37) $failure
         Assert-True "task $($run.Label) working directory" $run.InStartIn "expected the marker in $($run.StartIn); marker: $($run.Marker)"
     }
     if (!$control.WindowAppeared -and !$launcher.WindowAppeared) {
-        throw 'INCONCLUSIVE: this session cannot show console windows, because the task without the launcher showed none. "No window" proves nothing about the launcher here.'
+        throw 'INCONCLUSIVE: the task without the launcher showed no new console window, so "no window" proves nothing about the launcher here. Either this session cannot show console windows, or Windows Terminal opened it as a tab in an existing window.'
     }
-    Assert-True 'no console window with the launcher' (!$launcher.WindowAppeared) 'a console window appeared'
+    Assert-True 'no console window with the launcher' (!$launcher.WindowAppeared) 'a console window appeared; if another program opened it, run the check again'
 } finally {
     Remove-Item -LiteralPath $testDirectory -Recurse -Force
 }
